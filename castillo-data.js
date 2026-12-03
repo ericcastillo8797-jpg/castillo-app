@@ -315,6 +315,19 @@
       method: 'POST', headers: { 'Prefer': 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify(row)
     }, _ctx.token).catch(function () {});
   }
+  // ---- EL GLOBITO ROJO DEL ICONO (Alex, 3 dic 2026) ----
+  // Cada aviso del servidor (enviar-push: «Nuevo entreno disponible», «Tu dieta se ha actualizado»…) pone un
+  // «1» en el icono del iPhone, y la app no lo quitaba nunca: a los clientes se les quedaba ahí, como un mensaje
+  // pendiente que no era de nada. Ahora, al abrir la app y cada vez que se vuelve a ella, se quitan el globito
+  // y esos avisos (ya están dentro de la app). El plugin solo lo permite cuando el móvil ya se ha registrado
+  // para avisos en esta sesión; antes lo rechaza y no pasa nada (se vuelve a intentar al registrarse).
+  function limpiaGlobito() {
+    try {
+      var C = window.Capacitor, PN = C && C.Plugins && C.Plugins.PushNotifications;
+      if (!PN || typeof PN.removeAllDeliveredNotifications !== 'function' || document.hidden) return;
+      var r = PN.removeAllDeliveredNotifications(); if (r && r.catch) r.catch(function () {});
+    } catch (e) {}
+  }
   function registerPush() {
     var C = window.Capacitor, PN = C && C.Plugins && C.Plugins.PushNotifications;
     if (!PN || !_ctx.email) return;   // en navegador no existe → no-op
@@ -325,9 +338,10 @@
     if (!_pushInit) {
       _pushInit = true;
       try {
-        PN.addListener('registration', function (t) { saveDeviceToken(t && t.value); });
+        PN.addListener('registration', function (t) { saveDeviceToken(t && t.value); limpiaGlobito(); });
         PN.addListener('registrationError', function () {});
       } catch (e) {}
+      try { document.addEventListener('visibilitychange', function () { if (!document.hidden) limpiaGlobito(); }); } catch (e) {}
     }
     (PN.checkPermissions ? PN.checkPermissions() : Promise.resolve({ receive: 'prompt' })).then(function (p) {
       if (p && (p.receive === 'prompt' || p.receive === 'prompt-with-rationale')) return PN.requestPermissions();
